@@ -33,21 +33,24 @@ class ClientCardsPlugin extends Plugin
             Loader::loadComponents($this, ['Record']);
         }
 
-        // Upgrade to 1.3.0
-        if (version_compare($current_version, '1.3.0', '<')) {
+        // Upgrade to 2.1.0
+        if (version_compare($current_version, '2.1.0', '<')) {
             $this->updateCardColors();
         }
     }
 
     /**
-     * Updates the default card background colors to match the Meridian palette
+     * Updates the default card colors to match the Meridian palette
      * (services -> primary blue, invoices -> warning amber). Only cards still using the
      * previous default colors are updated, preserving any admin customizations.
      */
     private function updateCardColors()
     {
-        // Map the previous default backgrounds to the new Meridian palette
-        $colors = ['#ffc107' => '#2563eb', '#28a746' => '#d97706'];
+        // Map the previous default colors to the new Meridian palette
+        $colors = [
+            ['from' => ['background' => '#ffc107', 'text_color' => '#fffaeb'], 'to' => '#2563eb'],
+            ['from' => ['background' => '#28a746', 'text_color' => '#e4f5e7'], 'to' => '#d97706']
+        ];
 
         // Gather this plugin's instances across all companies
         $plugins = $this->Record->select(['id'])
@@ -62,10 +65,17 @@ class ClientCardsPlugin extends Plugin
             return;
         }
 
-        foreach ($colors as $from => $to) {
+        foreach ($colors as $color) {
+            // Update the text color only on cards that still use both old defaults
             $this->Record->where('plugin_id', 'in', $plugin_ids)
-                ->where('background', '=', $from)
-                ->update('plugin_cards', ['background' => $to]);
+                ->where('background', '=', $color['from']['background'])
+                ->where('text_color', '=', $color['from']['text_color'])
+                ->update('plugin_cards', ['text_color' => '#ffffff']);
+
+            // Update the background on any card still using the old default
+            $this->Record->where('plugin_id', 'in', $plugin_ids)
+                ->where('background', '=', $color['from']['background'])
+                ->update('plugin_cards', ['background' => $color['to']]);
         }
     }
 
